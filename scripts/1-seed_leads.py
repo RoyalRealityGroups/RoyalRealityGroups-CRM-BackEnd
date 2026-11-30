@@ -15,7 +15,10 @@ from datetime import date, timedelta
 
 if not os.environ.get('DJANGO_SETTINGS_MODULE'):
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'BaseProject.settings')
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, project_root)
+    os.chdir(project_root)
+    os.makedirs(os.path.join(project_root, '.log'), exist_ok=True)
     django.setup()
 
 from django.contrib.auth import get_user_model

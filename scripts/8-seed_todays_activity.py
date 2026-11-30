@@ -22,7 +22,15 @@ from datetime import datetime, timedelta, time
 
 if not os.environ.get('DJANGO_SETTINGS_MODULE'):
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'BaseProject.settings')
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    # Always resolve paths relative to the project root (parent of scripts/)
+    # so that Django's log directory (.log/) is found regardless of where the
+    # script was invoked from.
+    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, project_root)
+    # Change cwd to project root so relative paths like .log/ resolve correctly
+    os.chdir(project_root)
+    # Ensure the .log directory exists before Django's logging config runs
+    os.makedirs(os.path.join(project_root, '.log'), exist_ok=True)
     django.setup()
 
 from django.utils import timezone

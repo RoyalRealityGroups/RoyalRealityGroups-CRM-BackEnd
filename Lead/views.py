@@ -21,7 +21,7 @@ class LeadFilter(django_filters.FilterSet):
 
     class Meta:
         model = Lead
-        fields = ['status', 'bucket', 'lead_source', 'assigned_employee', 'from_date', 'to_date']
+        fields = ['status', 'bucket', 'lead_source', 'assigned_employee', 'created_by_identifier', 'from_date', 'to_date']
 
 
 class LeadViewSet(viewsets.ModelViewSet):

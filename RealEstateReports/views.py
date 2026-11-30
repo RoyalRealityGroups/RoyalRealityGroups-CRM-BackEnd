@@ -754,6 +754,31 @@ class TodaysCallsView(APIView):
             'called_by__id',
         )
 
+        # Pre-build a lookup {(phone_number, called_by_id): comment} from PhoneComment
+        # so we can attach the latest comment to each call row without N+1 queries.
+        phone_numbers = list(call_qs.values_list('phone_number', flat=True).distinct())
+        phone_comment_map = {}
+        try:
+            from Lead.models import PhoneComment
+            pc_qs = PhoneComment.objects.filter(phone_number__in=phone_numbers)
+            if employee_filter:
+                pc_qs = pc_qs.filter(commented_by__id=employee_filter)
+            elif not is_admin:
+                pc_qs = pc_qs.filter(commented_by=user)
+            for pc in pc_qs.select_related('commented_by').values(
+                'phone_number', 'commented_by__id', 'comment', 'updated_at'
+            ):
+                key = (pc['phone_number'], str(pc['commented_by__id']) if pc['commented_by__id'] else None)
+                # Keep the most-recently-updated comment per (phone, user) pair.
+                existing = phone_comment_map.get(key)
+                if not existing or pc['updated_at'] > existing['updated_at']:
+                    phone_comment_map[key] = {
+                        'comment': pc['comment'],
+                        'updated_at': pc['updated_at'],
+                    }
+        except Exception:
+            pass  # PhoneComment table may not exist on older migrations
+
         # --- Expand each row into one record per today's call_times entry ---
         expanded = []
         for r in rows:
@@ -772,6 +797,8 @@ class TodaysCallsView(APIView):
                 'lead_id': lead_id,
                 'called_by_name': called_by_name,
                 'called_by_id': called_by_id,
+                # Latest comment left by this employee on this phone number.
+                'comment': (phone_comment_map.get((r['phone_number'], called_by_id)) or {}).get('comment'),
             }
 
             times = r.get('call_times') or []
